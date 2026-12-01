@@ -1,9 +1,12 @@
 // Página de inicio (/): sección principal (hero) y productos destacados con TarjetaProducto en modo `featured`.
-import { addCartItem, getCatalogProducts } from '../js/storage.js'
+import { addCartItem } from '../js/storage.js'
+import { useCatalogo } from '../hooks/useProductos.js'
 import TarjetaProducto from '../components/TarjetaProducto.jsx'
+import EstadoCarga from '../components/EstadoCarga.jsx'
 
 export function HomePage() {
-  const featured = getCatalogProducts().slice(0, 4)
+  const { products, loading, error } = useCatalogo()
+  const featured = products.slice(0, 4)
   return (
     <main>
       <section className="home-hero">
@@ -19,6 +22,7 @@ export function HomePage() {
       </section>
       <section className="container home-section">
         <div className="section-heading"><span className="section-kicker">Lo más elegido</span><h2 className="serif">Productos destacados</h2></div>
+        <EstadoCarga loading={loading} error={error} />
         <div className="row g-4">
           {featured.map((product) => <div className="col-12 col-sm-6 col-lg-3" key={product.id}><TarjetaProducto product={product} featured onAdd={addCartItem} /></div>)}
         </div>

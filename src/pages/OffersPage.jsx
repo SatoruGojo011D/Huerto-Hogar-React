@@ -1,9 +1,12 @@
 // Página /ofertas: productos con descuento mostrados con TarjetaProducto.
 import TarjetaProducto from '../components/TarjetaProducto.jsx'
-import { addCartItem, getCatalogProducts } from '../js/storage.js'
+import EstadoCarga from '../components/EstadoCarga.jsx'
+import { addCartItem } from '../js/storage.js'
+import { useCatalogo } from '../hooks/useProductos.js'
 
 export function OffersPage() {
-  const products = getCatalogProducts().filter((product) => product.discountPercent > 0)
+  const { products: catalog, loading, error } = useCatalogo()
+  const products = catalog.filter((product) => product.discountPercent > 0)
 
   return (
     <main className="container catalog-page py-5">
@@ -16,7 +19,8 @@ export function OffersPage() {
         <a className="btn btn-outline-success align-self-start align-self-md-end" href="/catalogo">Ver todo el catálogo</a>
       </div>
       <section className="row g-3 catalog-results" aria-label="Productos en oferta">
-        {products.length === 0 && (
+        <EstadoCarga loading={loading} error={error} className="col-12" />
+        {!loading && !error && products.length === 0 && (
           <p className="sin-resultados col-12">No hay descuentos activos por ahora. Revisa pronto o explora nuestro catálogo completo.</p>
         )}
         {products.map((product) => (

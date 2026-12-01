@@ -1,7 +1,7 @@
-// Lógica del checkout: regiones y comunas, totales (neto, IVA, despacho), validación del formulario, armado del pedido,
-// simulación de la pasarela de pago, pedido pendiente y cierre de la compra.
-import { getOrders, readStorage, saveCart, writeStorage } from './storage.js'
-import { discountStock } from './adminData.js'
+// Lógica del checkout: regiones y comunas, vista previa de totales (neto, IVA, despacho), validación del formulario,
+// datos que se envían al backend, simulación de la pasarela de pago, pedido pendiente y cierre de la compra.
+// Los montos definitivos y el descuento de stock los calcula el backend al crear el pedido (POST /api/pedidos).
+import { readStorage, saveCart, writeStorage } from './storage.js'
 
 export const regions = {
   'Región Metropolitana de Santiago': ['Santiago', 'Cerrillos', 'Providencia', 'Ñuñoa', 'Maipú', 'Las Condes'],
@@ -14,7 +14,8 @@ const SHIPPING_COST = 2990
 export const IVA_RATE = 0.19
 const PENDING_KEY = 'hh_pedido_pendiente'
 
-// subtotal es el valor neto; el IVA (19 %) se suma al neto y luego se agrega el despacho.
+// Vista previa antes de pagar (mismas reglas que el backend): subtotal es el valor neto;
+// el IVA (19 %) se suma al neto y luego se agrega el despacho.
 export function calculateTotals(cart) {
   const subtotal = cart.reduce((sum, item) => sum + Number(item.precio) * Number(item.qty), 0)
   const iva = Math.round(subtotal * IVA_RATE)
@@ -33,6 +34,26 @@ export function validateCheckout(data) {
   return errors
 }
 
+// Datos que se envían a POST /api/pedidos: solo id y cantidad de cada producto; el precio lo pone el servidor.
+export function toPedidoRequest({ cart, customer, address, delivery }) {
+  if (cart.some((item) => !/^\d+$/.test(String(item.id)))) {
+    throw new Error('Tu carrito tiene productos que ya no están disponibles. Vacíalo y vuelve a agregarlos desde el catálogo.')
+  }
+  return {
+    items: cart.map((item) => ({ productoId: Number(item.id), cantidad: Number(item.qty) })),
+    nombre: customer.nombre.trim(),
+    apellidos: customer.apellidos.trim(),
+    correo: customer.correo.trim(),
+    calle: address.calle.trim(),
+    departamento: address.departamento?.trim() || '',
+    region: address.region,
+    comuna: address.comuna,
+    indicaciones: address.indicaciones?.trim() || '',
+    fechaEntrega: delivery || '',
+  }
+}
+
+// Pedido local que se muestra cuando el pago simulado es rechazado (no llega al backend).
 export function buildOrder({ cart, customer, address, delivery, session }) {
   const { subtotal, iva, shipping, total } = calculateTotals(cart)
   return {
@@ -68,10 +89,13 @@ export function getPendingOrder() {
   return readStorage(PENDING_KEY, null)
 }
 
+// Se llama con el pedido que devolvió el backend: lo guarda para mostrar la boleta y vacía el carrito.
 export function completeOrder(order) {
   writeStorage('hh_ultimo_pedido', order)
-  writeStorage('hh_pedidos', [order, ...getOrders()])
-  discountStock(order.items)
   localStorage.removeItem(PENDING_KEY)
   saveCart([])
+}
+
+export function getLastOrder() {
+  return readStorage('hh_ultimo_pedido', null)
 }

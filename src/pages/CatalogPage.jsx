@@ -1,14 +1,16 @@
 // Página /catalogo: búsqueda y filtros (FiltrosCatalogo) y grilla responsive de TarjetaProducto.
 import { useMemo, useState } from 'react'
-import { addCartItem, getCatalogProducts } from '../js/storage.js'
+import { addCartItem } from '../js/storage.js'
+import { useCatalogo } from '../hooks/useProductos.js'
 import FiltrosCatalogo from '../components/FiltrosCatalogo.jsx'
 import TarjetaProducto from '../components/TarjetaProducto.jsx'
+import EstadoCarga from '../components/EstadoCarga.jsx'
 
 export function CatalogPage() {
   const [categories, setCategories] = useState([])
   const [prices, setPrices] = useState([])
   const [search, setSearch] = useState('')
-  const catalog = useMemo(() => getCatalogProducts(), [])
+  const { products: catalog, loading, error } = useCatalogo()
   const filteredProducts = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase()
     return catalog.filter((product) => {
@@ -30,7 +32,8 @@ export function CatalogPage() {
         <div className="col-12 col-lg-3"><FiltrosCatalogo categories={categories} setCategories={setCategories} prices={prices} setPrices={setPrices} search={search} setSearch={setSearch} /></div>
         <section className="col-12 col-lg-9" aria-label="Resultados del catálogo">
           <div className="row g-3 catalog-results">
-            {filteredProducts.length === 0 && <p className="sin-resultados col-12">No encontramos productos con esos filtros.</p>}
+            <EstadoCarga loading={loading} error={error} className="col-12" />
+            {!loading && !error && filteredProducts.length === 0 && <p className="sin-resultados col-12">No encontramos productos con esos filtros.</p>}
             {filteredProducts.map((product) => <div className="col-12 col-sm-6 col-xl-4 d-flex" key={product.id}><TarjetaProducto product={product} onAdd={addCartItem} /></div>)}
           </div>
         </section>

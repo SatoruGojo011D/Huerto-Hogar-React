@@ -4,10 +4,29 @@ Tienda de productos frescos construida con React 19, Vite y Bootstrap 5. Las vis
 
 ## Desarrollo
 
+El frontend necesita el backend (`Huerto-Hogar-Backend`) encendido: productos, categorías, usuarios, pedidos y la sesión vienen de su API REST. En desarrollo, Vite reenvía `/api` a `http://localhost:8080` (ver `vite.config.js`).
+
 ```sh
+# 1. Backend (en la carpeta Huerto-Hogar-Backend)
+docker compose up -d        # MySQL
+mvn spring-boot:run         # API en http://localhost:8080 (Swagger: /swagger-ui.html)
+
+# 2. Frontend (en esta carpeta)
 npm install
-npm run dev
+npm run dev                 # http://localhost:5173
 ```
+
+Cuentas de prueba: `admin` / `admin123` (rol ADMIN, entra al panel) y `cliente@gmail.com` / `cliente123` (rol USER).
+
+### Integración con el backend
+
+- `src/js/api.js` concentra todas las llamadas a la API. El login guarda el token JWT y el token de renovación en `localStorage` (`sesion_activa`), así la sesión se mantiene al recargar.
+- Cada petición protegida envía `Authorization: Bearer <token>`. Si el token está por vencer o el servidor responde 401, se renueva con `POST /api/auth/refresh` y se repite la petición; si la renovación falla, se cierra la sesión.
+- `ProtectedAdmin` (`src/App.jsx`) confirma el rol con `GET /api/auth/me` antes de mostrar el panel: cambiar el rol en `localStorage` no da acceso, y los endpoints de administración además exigen rol ADMIN en el servidor.
+- La cabecera muestra "Panel admin" solo al administrador, y "Mis pedidos" en el perfil solo al cliente.
+- El checkout envía solo id y cantidad de cada producto; el backend calcula precios, IVA, despacho y descuenta el stock.
+
+El detalle está en `docs/INTEGRACION.md` y el uso de la tienda en `docs/MANUAL_USUARIO.md`.
 
 ## Validación
 
@@ -19,7 +38,7 @@ npm run test:informe  # informe de pruebas en la terminal
 npm run test:coverage # cobertura V8 (terminal + coverage-v8/index.html)
 ```
 
-Las **10 pruebas unitarias** usan **Vitest**, jsdom y React Testing Library, siguiendo la guía de testing del curso: Custom Hooks con `renderHook` y `act`, componentes (props, estado, renderizado condicional y eventos) y los flujos de compra y stock crítico. Están en `src/test` y se describen en `docs/huerto-hogar/PRUEBAS.md`. `npm test` abre Vitest en modo observador; `npm run test:coverage` genera el informe de cobertura V8 en la terminal y en `coverage-v8/index.html`.
+Las **15 pruebas unitarias** usan **Vitest**, jsdom y React Testing Library, siguiendo la guía de testing del curso: Custom Hooks con `renderHook` y `act`, componentes (props, estado, renderizado condicional y eventos) y los flujos de compra y stock crítico. Están en `src/test` y se describen en `docs/huerto-hogar/PRUEBAS.md`. `npm test` abre Vitest en modo observador; `npm run test:coverage` genera el informe de cobertura V8 en la terminal y en `coverage-v8/index.html`.
 
 ## Hooks de React
 

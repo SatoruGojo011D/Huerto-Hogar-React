@@ -1,6 +1,6 @@
 // Componente raíz: mapas de rutas públicas y de administración, título de cada pestaña, protección del panel admin (ProtectedAdmin) y página 404.
 // No usa react-router: compara window.location.pathname con los mapas de rutas.
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import './styles/variables.css'
 import './styles/reset.css'
 import './styles/header.css'
@@ -20,7 +20,8 @@ import './App.css'
 import CabeceraSitio from './components/CabeceraSitio.jsx'
 import PieSitio from './components/PieSitio.jsx'
 import PanelAdmin from './components/PanelAdmin.jsx'
-import { ensureSeedUsers, getSession } from './js/storage.js'
+import { getSession } from './js/storage.js'
+import { verifySession } from './js/api.js'
 import { HomePage } from './pages/HomePage.jsx'
 import { CatalogPage } from './pages/CatalogPage.jsx'
 import { OffersPage } from './pages/OffersPage.jsx'
@@ -88,13 +89,58 @@ const adminRoutes = {
   '/admin/perfil': ['HuertoHogar | Perfil de administrador', 'Perfil de administrador', () => <ProfilePage adminMode />],
 }
 
+// El panel exige una sesión de administrador. El rol NO se toma de localStorage (se podría falsificar desde el
+// navegador): se le pregunta al backend con el token (GET /api/auth/me). Además, cada dato del panel viene de
+// endpoints que el servidor solo responde a tokens con rol ADMIN.
+// Estados: 'checking' (preguntando al backend), 'ok' (es ADMIN), 'forbidden' (sesión de cliente),
+// 'login' (sin sesión válida) y 'offline' (el backend no responde).
 function ProtectedAdmin({ title, Page }) {
-  const authorized = getSession()?.rol === 'admin'
+  const [status, setStatus] = useState(() => (getSession()?.token ? 'checking' : 'login'))
+
   useEffect(() => {
-    if (!authorized) window.location.replace('/cuenta')
-  }, [authorized])
-  if (!authorized) return null
+    if (status !== 'checking') return undefined
+    let active = true
+    verifySession()
+      .then((session) => {
+        if (!active) return
+        if (!session) setStatus('login')
+        else setStatus(session.rol === 'admin' ? 'ok' : 'forbidden')
+      })
+      .catch(() => active && setStatus('offline'))
+    return () => { active = false }
+  }, [status])
+
+  useEffect(() => {
+    // Sin sesión válida: a iniciar sesión.
+    if (status === 'login') window.location.replace('/cuenta')
+  }, [status])
+
+  if (status === 'checking') return <main className="container py-5"><p className="sin-resultados" role="status">Verificando sesión…</p></main>
+  if (status === 'offline') return <main className="container py-5"><p className="form-error" role="alert">No se pudo conectar con el servidor. Revisa que el backend esté encendido y recarga la página.</p></main>
+  if (status === 'forbidden') return <AccesoRestringido />
+  if (status !== 'ok') return null
   return <PanelAdmin title={title}><Page /></PanelAdmin>
+}
+
+// Pantalla para un cliente que intenta entrar al panel de administración (restricción por rol).
+// El panel no se dibuja; el backend además responde 403 a cualquier endpoint de administración con su token.
+function AccesoRestringido() {
+  const session = getSession()
+  useEffect(() => {
+    document.title = 'HuertoHogar | Acceso restringido'
+  }, [])
+  return (
+    <>
+      <CabeceraSitio />
+      <main className="container not-found">
+        <span className="section-kicker">403</span>
+        <h2 className="serif">Acceso restringido</h2>
+        <p role="alert">Esta sección es solo para administradores. Tu cuenta{session?.username ? ` (${session.username})` : ''} tiene rol Cliente.</p>
+        <a className="btn-checkout" href="/">Volver a la tienda</a>
+      </main>
+      <PieSitio />
+    </>
+  )
 }
 
 function NotFoundPage() {
@@ -108,9 +154,14 @@ function App() {
   const routeTitle = adminRoute?.[0] || route?.title || 'HuertoHogar'
 
   useEffect(() => {
-    ensureSeedUsers()
     document.title = routeTitle
   }, [routeTitle])
+
+  // Al recargar una página pública se comprueba con el backend que la sesión guardada siga vigente
+  // (renueva el token si hace falta y actualiza nombre y rol). Si ya no es válida, se cierra sin redirigir.
+  useEffect(() => {
+    if (!adminRoute) verifySession().catch(() => {})
+  }, [adminRoute])
 
   if (adminRoute) {
     const [, title, Page] = adminRoute

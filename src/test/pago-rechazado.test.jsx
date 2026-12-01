@@ -1,12 +1,12 @@
-// Flujo de pago rechazado: conserva el carrito y va a la vista de error.
+// Flujo de pago rechazado: no envía el pedido al backend, conserva el carrito y va a la vista de error.
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { CheckoutPage } from '../pages/CheckoutPage.jsx'
-import { getOrders, saveCart } from '../js/storage.js'
+import { saveCart } from '../js/storage.js'
 import { getPendingOrder } from '../js/checkout.js'
 
-const cart = [{ id: 'FR001', nombre: 'Manzanas Fuji', precio: 1000, qty: 2, imagen: 'img/manzanas-fuji.png' }]
+const cart = [{ id: '1', nombre: 'Manzanas Fuji', precio: 1000, qty: 2, imagen: 'img/manzanas-fuji.png' }]
 
 async function pagar(approve) {
   const onNavigate = vi.fn()
@@ -23,9 +23,10 @@ async function pagar(approve) {
 describe('CheckoutPage', () => {
   beforeEach(() => saveCart(cart))
 
-  test('con pago rechazado conserva el carrito y va a la vista de error', async () => {
+  test('con pago rechazado no registra el pedido, conserva el carrito y va a la vista de error', async () => {
+    vi.stubGlobal('fetch', vi.fn())
     const onNavigate = await pagar(false)
-    expect(getOrders()).toEqual([])
+    expect(fetch).not.toHaveBeenCalled()
     expect(onNavigate).toHaveBeenCalledWith(`/compra/error?codigo=${getPendingOrder().code}`)
     expect(JSON.parse(localStorage.getItem('hh_carrito'))).toHaveLength(1)
   })

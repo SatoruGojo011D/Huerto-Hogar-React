@@ -1,29 +1,33 @@
 // Página /cuenta: inicio de sesión con React Hook Form y validación con Yup (loginSchema).
+// El login se hace contra el backend (POST /api/auth/login): guarda el token JWT, el token de renovación y el rol.
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { yupResolver } from '@hookform/resolvers/yup'
-import { getUsers, setSession } from '../js/storage.js'
+import { login } from '../js/api.js'
 import { loginSchema } from '../js/validation.js'
 import CampoFormulario from '../components/CampoFormulario.jsx'
 import MensajeEstado from '../components/MensajeEstado.jsx'
 
-export function LoginPage() {
-  const registered = new URLSearchParams(window.location.search).get('registro') === 'exitoso'
-  const [message, setMessage] = useState(registered ? 'Cuenta creada. Ya puedes iniciar sesión.' : '')
-  const [isSuccess, setIsSuccess] = useState(registered)
-  const { register, handleSubmit, formState: { errors } } = useForm({ resolver: yupResolver(loginSchema) })
+function initialMessage() {
+  const params = new URLSearchParams(window.location.search)
+  if (params.get('registro') === 'exitoso') return { text: 'Cuenta creada. Ya puedes iniciar sesión.', success: true }
+  if (params.get('sesion') === 'expirada') return { text: 'Tu sesión expiró. Inicia sesión otra vez.', success: false }
+  return { text: '', success: false }
+}
+
+export function LoginPage({ onNavigate = (url) => window.location.assign(url) }) {
+  const [message, setMessage] = useState(initialMessage)
+  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm({ resolver: yupResolver(loginSchema) })
 
   // Solo se ejecuta cuando Yup validó los campos.
-  function onSubmit({ email, password }) {
-    const normalizedEmail = email.toLowerCase()
-    const user = getUsers().find((entry) => entry.correo?.toLowerCase() === normalizedEmail && entry.contrasena === password)
-    if (!user) {
-      setIsSuccess(false)
-      setMessage('Correo o contraseña incorrectos.')
-      return
+  async function onSubmit({ email, password }) {
+    try {
+      const session = await login(email.trim(), password)
+      // Cada rol entra a su vista: el administrador al panel y el cliente a la tienda.
+      onNavigate(session.rol === 'admin' ? '/admin' : '/')
+    } catch (err) {
+      setMessage({ text: err.message, success: false })
     }
-    setSession(user)
-    window.location.assign(user.rol === 'admin' ? '/admin/usuarios' : '/')
   }
 
   return (
@@ -33,10 +37,10 @@ export function LoginPage() {
         <h2 className="serif">Iniciar sesión</h2>
         <p className="cart-subtitle">Ingresa a tu cuenta para administrar tus pedidos.</p>
         <form className="account-form" onSubmit={handleSubmit(onSubmit)} noValidate>
-          <CampoFormulario id="login-email" label="Correo electrónico" type="email" autoComplete="email" error={errors.email?.message} {...register('email')} />
+          <CampoFormulario id="login-email" label="Correo electrónico o usuario" type="text" autoComplete="username" error={errors.email?.message} {...register('email')} />
           <CampoFormulario id="login-password" label="Contraseña" type="password" autoComplete="current-password" error={errors.password?.message} {...register('password')} />
-          <MensajeEstado variant={isSuccess ? 'success' : 'error'}>{message}</MensajeEstado>
-          <button className="btn-checkout" type="submit">Ingresar</button>
+          <MensajeEstado variant={message.success ? 'success' : 'error'}>{message.text}</MensajeEstado>
+          <button className="btn-checkout" type="submit" disabled={isSubmitting}>{isSubmitting ? 'Ingresando…' : 'Ingresar'}</button>
           <p className="account-switch">¿No tienes cuenta? <a href="/registro">Regístrate aquí</a></p>
         </form>
       </div>

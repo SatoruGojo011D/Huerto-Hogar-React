@@ -1,10 +1,12 @@
 // Página /categorias: productos agrupados por categoría, mostrados con TarjetaProducto.
 import { useMemo } from 'react'
-import { addCartItem, getCatalogProducts } from '../js/storage.js'
+import { addCartItem } from '../js/storage.js'
+import { useCatalogo } from '../hooks/useProductos.js'
 import TarjetaProducto from '../components/TarjetaProducto.jsx'
+import EstadoCarga from '../components/EstadoCarga.jsx'
 
 export function CategoriesPage() {
-  const catalog = useMemo(() => getCatalogProducts(), [])
+  const { products: catalog, loading, error } = useCatalogo()
   const categories = useMemo(() => [...new Map(catalog.map((product) => [product.category, product.categoryLabel])).entries()], [catalog])
   const selected = new URLSearchParams(window.location.search).get('categoria') || categories[0]?.[0]
   const visible = catalog.filter((product) => product.category === selected)
@@ -22,7 +24,9 @@ export function CategoriesPage() {
           </div>
         ))}
       </nav>
-      {selectedLabel ? <h3 className="serif">{selectedLabel}</h3> : <p className="sin-resultados">No encontramos esa categoría.</p>}
+      <EstadoCarga loading={loading} error={error} />
+      {selectedLabel && <h3 className="serif">{selectedLabel}</h3>}
+      {!loading && !error && !selectedLabel && <p className="sin-resultados">No encontramos esa categoría.</p>}
       <div className="row g-3">
         {visible.map((product) => <div className="col-12 col-sm-6 col-lg-4 d-flex" key={product.id}><TarjetaProducto product={product} onAdd={addCartItem} /></div>)}
       </div>

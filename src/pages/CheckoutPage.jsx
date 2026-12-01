@@ -1,9 +1,11 @@
 // Página /checkout: datos del cliente y dirección, validación y pago simulado.
-// La casilla "Simular compra rechazada" fuerza un rechazo con el motivo elegido; sin marcar, el pago se aprueba.
+// La casilla "Simular compra rechazada" fuerza un rechazo con el motivo elegido; sin marcar, el pago se aprueba
+// y el pedido se registra en el backend (POST /api/pedidos), que calcula los montos y descuenta el stock.
 import { useState } from 'react'
 import { getCart, getSession, readStorage } from '../js/storage.js'
 import { formatPrice } from '../js/format.js'
-import { buildOrder, calculateTotals, completeOrder, processPayment, regions, rejectionReasons, savePendingOrder, validateCheckout } from '../js/checkout.js'
+import { createPedido } from '../js/api.js'
+import { buildOrder, calculateTotals, completeOrder, processPayment, regions, rejectionReasons, savePendingOrder, toPedidoRequest, validateCheckout } from '../js/checkout.js'
 import CampoFormulario from '../components/CampoFormulario.jsx'
 import TablaProductosPedido from '../components/TablaProductosPedido.jsx'
 import MensajeEstado from '../components/MensajeEstado.jsx'
@@ -22,6 +24,8 @@ export function CheckoutPage({ onNavigate = (url) => window.location.assign(url)
   const [errors, setErrors] = useState({})
   const [simulateReject, setSimulateReject] = useState(false)
   const [rejectReason, setRejectReason] = useState(rejectionReasons[0])
+  const [sending, setSending] = useState(false)
+  const [serverError, setServerError] = useState('')
   const { subtotal, iva, shipping, total } = calculateTotals(cart)
 
   if (!cart.length) {
@@ -33,20 +37,31 @@ export function CheckoutPage({ onNavigate = (url) => window.location.assign(url)
     setForm((current) => name === 'region' ? { ...current, region: value, comuna: regions[value][0] } : { ...current, [name]: value })
   }
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault()
     const found = validateCheckout(form)
     setErrors(found)
+    setServerError('')
     if (Object.keys(found).length) return
     const { nombre, apellidos, correo, ...address } = form
-    const order = buildOrder({ cart, customer: { nombre, apellidos, correo }, address, delivery: readStorage('hh_fecha_entrega', ''), session })
+    const customer = { nombre, apellidos, correo }
+    const delivery = readStorage('hh_fecha_entrega', '')
+    const order = buildOrder({ cart, customer, address, delivery, session })
     const result = processPayment(order, { approve: approve ?? !simulateReject, reason: rejectReason })
-    if (result.ok) {
-      completeOrder(order)
-      onNavigate(`/compra/exitosa?codigo=${encodeURIComponent(order.code)}`)
-    } else {
+    if (!result.ok) {
       savePendingOrder({ ...order, rejectionReason: result.reason })
       onNavigate(`/compra/error?codigo=${encodeURIComponent(order.code)}`)
+      return
+    }
+    setSending(true)
+    try {
+      // Pago aprobado: el backend registra el pedido y devuelve el código y los montos definitivos.
+      const saved = await createPedido(toPedidoRequest({ cart, customer, address, delivery }))
+      completeOrder(saved)
+      onNavigate(`/compra/exitosa?codigo=${encodeURIComponent(saved.code)}`)
+    } catch (err) {
+      setServerError(err.message)
+      setSending(false)
     }
   }
 
@@ -97,8 +112,8 @@ export function CheckoutPage({ onNavigate = (url) => window.location.assign(url)
             <select id="checkout-motivo-rechazo" className="form-select" value={rejectReason} onChange={(event) => setRejectReason(event.target.value)}>{rejectionReasons.map((reason) => <option key={reason}>{reason}</option>)}</select>
           </div>
         )}
-        <MensajeEstado>{Object.keys(errors).length ? 'Revisa los campos marcados antes de pagar.' : ''}</MensajeEstado>
-        <div className="text-end mt-3"><button className="btn-checkout" type="submit">Pagar ahora {formatPrice(total)}</button></div>
+        <MensajeEstado>{Object.keys(errors).length ? 'Revisa los campos marcados antes de pagar.' : serverError}</MensajeEstado>
+        <div className="text-end mt-3"><button className="btn-checkout" type="submit" disabled={sending}>{sending ? 'Procesando pago…' : `Pagar ahora ${formatPrice(total)}`}</button></div>
       </form>
     </main>
   )

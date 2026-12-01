@@ -1,7 +1,6 @@
 // Páginas /compra/exitosa y /compra/error: boleta de la compra o error de pago (con su motivo) y opción de reintentar.
 import { formatPrice } from '../js/format.js'
-import { getOrders } from '../js/storage.js'
-import { getPendingOrder } from '../js/checkout.js'
+import { getLastOrder, getPendingOrder } from '../js/checkout.js'
 import TablaProductosPedido from '../components/TablaProductosPedido.jsx'
 
 function OrderDetail({ order }) {
@@ -24,7 +23,8 @@ function OrderDetail({ order }) {
 
 function findOrder(success) {
   const code = new URLSearchParams(window.location.search).get('codigo')
-  const order = success ? getOrders().find((entry) => entry.code === code) : getPendingOrder()
+  // La compra aprobada es la que devolvió el backend; la rechazada queda solo en el navegador.
+  const order = success ? getLastOrder() : getPendingOrder()
   return order && order.code === code ? order : null
 }
 
