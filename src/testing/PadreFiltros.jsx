@@ -10,6 +10,7 @@ export default function PadreFiltros({ onSearch }) {
   return (
     <>
       <FiltrosCatalogo
+        categoryOptions={[['frutas-frescas', 'Frutas Frescas'], ['verduras-organicas', 'Verduras Orgánicas'], ['productos-lacteos', 'Productos Lácteos']]}
         categories={categories}
         setCategories={setCategories}
         prices={prices}

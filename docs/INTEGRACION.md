@@ -29,7 +29,7 @@ Vite dev server ── proxy /api ──► Spring Boot (puerto 8080) ──► 
 
 1. **Login** (`LoginPage` → `login()` → `POST /api/auth/login`). El backend responde:
    ```json
-   { "token": "...", "refreshToken": "...", "tipo": "Bearer", "expiraEnSegundos": 3600,
+   { "token": "...", "refreshToken": "...", "tipo": "Bearer", "expiraEnSegundos": 86400,
      "username": "admin", "rol": "ADMIN", "usuario": { "id": 1, "nombre": "...", "correo": "...", "rol": "ADMIN" } }
    ```
    El frontend guarda la sesión en `localStorage` y redirige según el rol: ADMIN al panel (`/admin`), USER a la tienda.

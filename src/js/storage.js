@@ -74,14 +74,12 @@ export function addCartItem(product, quantity = 1) {
   return saveCart(cart)
 }
 
-// Convierte la etiqueta de categoría ("Frutas Frescas") en el identificador que usan los filtros ("frutas").
+// Convierte el nombre de la categoría ("Frutas Frescas") en el identificador de la URL y los filtros ("frutas-frescas").
+// Usa el nombre completo, así cada categoría del backend tiene su propio identificador ("Frutos Secos" → "frutos-secos").
 export function normalizeCategory(value) {
   const category = String(value || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-  if (category.includes('frut')) return 'frutas'
-  if (category.includes('verd')) return 'verduras'
-  if (category.includes('organ')) return 'organicos'
-  if (category.includes('lact')) return 'lacteos'
-  return category.split(/\s+/)[0] || 'otros'
+  const slug = category.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+  return slug || 'otros'
 }
 
 export function getItemCount() {

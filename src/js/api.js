@@ -1,6 +1,6 @@
 // Cliente de la API del backend (Spring Boot + JWT). En desarrollo Vite reenvía /api a http://localhost:8080.
 //
-// Sesión: al iniciar sesión el backend entrega un token de acceso (1 hora) y un token de renovación (7 días).
+// Sesión: al iniciar sesión el backend entrega un token de acceso (24 horas) y un token de renovación (7 días).
 // Ambos se guardan en localStorage (sesion_activa), así la sesión se mantiene al recargar la página.
 // Cada petición protegida envía "Authorization: Bearer <token>". Si el token está por vencer, o el servidor
 // responde 401, se pide uno nuevo a /api/auth/refresh y se repite la petición una vez.

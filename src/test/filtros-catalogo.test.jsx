@@ -12,13 +12,13 @@ describe('FiltrosCatalogo', () => {
     const search = screen.getByRole('textbox', { name: 'Buscar productos' })
 
     await user.type(search, 'manzana')
-    await user.click(screen.getByRole('checkbox', { name: 'Frutas frescas' }))
-    await user.click(screen.getByRole('checkbox', { name: 'Productos lácteos' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Frutas Frescas' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Productos Lácteos' }))
     await user.click(screen.getByRole('checkbox', { name: 'Menos de $1.000 CLP' }))
-    expect(summary()).toBe('frutas,lacteos|bajo|manzana')
+    expect(summary()).toBe('frutas-frescas,productos-lacteos|bajo|manzana')
 
-    await user.click(screen.getByRole('checkbox', { name: 'Frutas frescas' }))
-    expect(summary()).toBe('lacteos|bajo|manzana')
+    await user.click(screen.getByRole('checkbox', { name: 'Frutas Frescas' }))
+    expect(summary()).toBe('productos-lacteos|bajo|manzana')
 
     await user.click(screen.getByRole('button', { name: 'Limpiar filtros' }))
     expect(summary()).toBe('||')

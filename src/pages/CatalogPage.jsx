@@ -1,6 +1,8 @@
 // Página /catalogo: búsqueda y filtros (FiltrosCatalogo) y grilla responsive de TarjetaProducto.
 import { useMemo, useState } from 'react'
-import { addCartItem } from '../js/storage.js'
+import { addCartItem, normalizeCategory } from '../js/storage.js'
+import { getCategorias } from '../js/api.js'
+import { useApi } from '../hooks/useApi.js'
 import { useCatalogo } from '../hooks/useProductos.js'
 import FiltrosCatalogo from '../components/FiltrosCatalogo.jsx'
 import TarjetaProducto from '../components/TarjetaProducto.jsx'
@@ -11,6 +13,9 @@ export function CatalogPage() {
   const [prices, setPrices] = useState([])
   const [search, setSearch] = useState('')
   const { products: catalog, loading, error } = useCatalogo()
+  // Las opciones del filtro son las categorías del backend, incluidas las creadas desde Swagger o el panel.
+  const { data: categorias } = useApi(getCategorias)
+  const categoryOptions = useMemo(() => (categorias || []).map((categoria) => [normalizeCategory(categoria.nombre), categoria.nombre]), [categorias])
   const filteredProducts = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase()
     return catalog.filter((product) => {
@@ -29,7 +34,7 @@ export function CatalogPage() {
         <span className="badge rounded-pill text-bg-success align-self-start align-self-md-end">{filteredProducts.length} productos</span>
       </div>
       <div className="row g-4 align-items-start">
-        <div className="col-12 col-lg-3"><FiltrosCatalogo categories={categories} setCategories={setCategories} prices={prices} setPrices={setPrices} search={search} setSearch={setSearch} /></div>
+        <div className="col-12 col-lg-3"><FiltrosCatalogo categoryOptions={categoryOptions} categories={categories} setCategories={setCategories} prices={prices} setPrices={setPrices} search={search} setSearch={setSearch} /></div>
         <section className="col-12 col-lg-9" aria-label="Resultados del catálogo">
           <div className="row g-3 catalog-results">
             <EstadoCarga loading={loading} error={error} className="col-12" />

@@ -1,12 +1,6 @@
 // Filtros del catálogo (búsqueda, categorías y rangos de precio). Componente controlado: el estado vive en CatalogPage.
+// Las categorías llegan del backend (GET /api/categorias) como pares [identificador, nombre].
 import { useRef } from 'react'
-
-const categoryOptions = [
-  ['frutas', 'Frutas frescas'],
-  ['verduras', 'Verduras orgánicas'],
-  ['organicos', 'Productos orgánicos'],
-  ['lacteos', 'Productos lácteos'],
-]
 
 const priceOptions = [
   ['bajo', 'Menos de $1.000 CLP'],
@@ -14,7 +8,7 @@ const priceOptions = [
   ['alto', 'Más de $3.000 CLP'],
 ]
 
-export default function FiltrosCatalogo({ categories, setCategories, prices, setPrices, search, setSearch }) {
+export default function FiltrosCatalogo({ categoryOptions = [], categories, setCategories, prices, setPrices, search, setSearch }) {
   function toggle(setter, value) {
     setter((current) => current.includes(value)
       ? current.filter((item) => item !== value)
